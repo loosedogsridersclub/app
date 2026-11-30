@@ -123,15 +123,25 @@
   // Il video del logo (o il logo che pulsa) resta finché l'app non dice di essere pronta
   const videoAvvio = document.getElementById("videoAvvio");
   const logoAvvio = document.getElementById("logoAvvio");
+  // La schermata di avvio si chiude quando l'app è pronta E il video è finito
+  // (senza video, appena l'app è pronta). Il video resta comunque al massimo 12 secondi.
+  let videoFinito = false, appPronta = false;
   function logoFermo() {
     videoAvvio.hidden = true;
     try { videoAvvio.pause(); } catch (e) {}
     logoAvvio.hidden = false;
+    videoFinito = true;
+    if (appPronta) fineAttesa(true);
   }
+  setTimeout(function () { if (!videoFinito) { videoFinito = true; if (appPronta) fineAttesa(true); } }, 12000);
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) logoFermo();
   else {
     videoAvvio.addEventListener("error", logoFermo);
-    videoAvvio.addEventListener("ended", function () { videoAvvio.classList.add("finito"); });
+    videoAvvio.addEventListener("ended", function () {
+      videoAvvio.classList.add("finito");
+      videoFinito = true;
+      if (appPronta) fineAttesa(true);
+    });
     try {
       const p = videoAvvio.play();
       if (p && p.catch) p.catch(function () { if (videoAvvio.paused) logoFermo(); });
@@ -140,8 +150,10 @@
   memoria.togli("ld_istantanea"); // copia dell'ultima schermata salvata dalla versione di prova: non serve più
   const parametri = new URLSearchParams(location.search);
   let finita = false;
-  function fineAttesa() {
+  function fineAttesa(subito) {
     if (finita) return;
+    appPronta = true;
+    if (!subito && !videoFinito) return; // l'app è pronta: si aspetta la fine del video
     finita = true;
     attesa.hidden = true;
     try { videoAvvio.pause(); } catch (e) {}
@@ -167,7 +179,7 @@
   const controllo = new AbortController();
   setTimeout(function () { controllo.abort(); }, 8000);
   fetch("favicon.png?rete=" + Date.now(), { cache: "no-store", signal: controllo.signal }).catch(senzaRete);
-  setTimeout(fineAttesa, 20000);
+  setTimeout(function () { fineAttesa(true); }, 20000);
 
   // ---------- custodia del codice "ricordami" (sull'iPhone la pagina interna lo perde alla chiusura) ----------
   // Si risponde solo alle pagine di Apps Script che stanno dentro la NOSTRA finestra.
